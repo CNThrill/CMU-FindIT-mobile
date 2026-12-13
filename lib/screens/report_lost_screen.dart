@@ -31,7 +31,10 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   String? _photoFileName;
+  bool _isUploadingPhoto = false;
   bool _isSubmitting = false;
+  bool _isLoadingFormData = true;
+  String? _formDataError;
 
   List<CategoryModel> _categories = [];
   List<LocationModel> _locations = [];
@@ -50,31 +53,67 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
   }
 
   Future<void> _loadFormData() async {
-    final service = SupabaseService();
-    final cats = await service.getCategories();
-    final locs = await service.getLocations();
-    if (mounted) {
+    setState(() {
+      _isLoadingFormData = true;
+      _formDataError = null;
+    });
+    try {
+      final service = SupabaseService();
+      final results = await Future.wait([
+        service.getCategories(),
+        service.getLocations(),
+      ]);
+      final cats = results[0] as List<CategoryModel>;
+      final locs = results[1] as List<LocationModel>;
+      if (!mounted) return;
       setState(() {
         _categories = cats;
         _locations = locs;
-        if (cats.isNotEmpty) _selectedCategoryId = cats.first.categoryId;
-        if (locs.isNotEmpty) _selectedLocationId = locs.first.locationId;
+        _selectedCategoryId = cats.any((c) => c.categoryId == _selectedCategoryId)
+            ? _selectedCategoryId
+            : (cats.isEmpty ? null : cats.first.categoryId);
+        _selectedLocationId = locs.any((l) => l.locationId == _selectedLocationId)
+            ? _selectedLocationId
+            : (locs.isEmpty ? null : locs.first.locationId);
+        _isLoadingFormData = false;
+        if (cats.isEmpty || locs.isEmpty) {
+          _formDataError = 'No categories or locations were returned. Check table access and try again.';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingFormData = false;
+        _formDataError = 'Could not load categories and locations: $error';
       });
     }
   }
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      imageQuality: 85,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    final uploadedUrl = await SupabaseService().uploadImageBytes(bytes, picked.name);
-    if (mounted) {
-      setState(() => _photoFileName = uploadedUrl);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _isUploadingPhoto = true);
+      final bytes = await picked.readAsBytes();
+      final uploadedUrl = await SupabaseService().uploadImageBytes(bytes, picked.name);
+      if (!mounted) return;
+      setState(() {
+        _photoFileName = uploadedUrl;
+        _isUploadingPhoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo attached successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not attach photo: $error')),
+      );
     }
   }
 
@@ -216,9 +255,28 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
               ),
               const SizedBox(height: 14),
 
+              if (_isLoadingFormData)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(),
+                ),
+              if (_formDataError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: MaterialBanner(
+                    content: Text(_formDataError!),
+                    actions: [
+                      TextButton(
+                        onPressed: _loadFormData,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+
               // Dashed/outlined photo box
               InkWell(
-                onTap: _pickPhoto,
+                onTap: _isUploadingPhoto ? null : _pickPhoto,
                 borderRadius: BorderRadius.circular(14),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
@@ -232,7 +290,15 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
                   ),
                   child: Column(
                     children: [
-                      if (_photoFileName != null) ...[
+                      if (_isUploadingPhoto) ...[
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('Attaching photo...'),
+                      ] else if (_photoFileName != null) ...[
                         ItemPhotoView(
                           imageUrl: _photoFileName,
                           width: 140,
@@ -307,8 +373,12 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           isExpanded: true,
+                          key: ValueKey('category-${_categories.length}-$_selectedCategoryId'),
                           initialValue: _selectedCategoryId,
-                          decoration: const InputDecoration(hintText: 'Select category'),
+                          decoration: InputDecoration(
+                            hintText: _isLoadingFormData ? 'Loading...' : 'Select category',
+                          ),
+                          disabledHint: Text(_isLoadingFormData ? 'Loading...' : 'Unavailable'),
                           items: _categories
                               .map((c) => DropdownMenuItem(
                                     value: c.categoryId,
@@ -319,7 +389,9 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
                                     ),
                                   ))
                               .toList(),
-                          onChanged: (val) => setState(() => _selectedCategoryId = val),
+                          onChanged: _isLoadingFormData || _categories.isEmpty
+                              ? null
+                              : (val) => setState(() => _selectedCategoryId = val),
                         ),
                       ],
                     ),
@@ -343,8 +415,12 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           isExpanded: true,
+                          key: ValueKey('location-${_locations.length}-$_selectedLocationId'),
                           initialValue: _selectedLocationId,
-                          decoration: const InputDecoration(hintText: 'e.g. Library'),
+                          decoration: InputDecoration(
+                            hintText: _isLoadingFormData ? 'Loading...' : 'e.g. Library',
+                          ),
+                          disabledHint: Text(_isLoadingFormData ? 'Loading...' : 'Unavailable'),
                           items: _locations
                               .map((l) => DropdownMenuItem(
                                     value: l.locationId,
@@ -355,7 +431,9 @@ class _ReportLostScreenState extends State<ReportLostScreen> {
                                     ),
                                   ))
                               .toList(),
-                          onChanged: (val) => setState(() => _selectedLocationId = val),
+                          onChanged: _isLoadingFormData || _locations.isEmpty
+                              ? null
+                              : (val) => setState(() => _selectedLocationId = val),
                         ),
                       ],
                     ),

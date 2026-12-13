@@ -101,8 +101,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = SupabaseService().currentUser;
-    final name = user?.fullName ?? 'CMU User';
+    final name = user?.fullName.isNotEmpty == true ? user!.fullName : 'CMU User';
+    final cmuId = user?.cmuIdNumber.isNotEmpty == true ? user!.cmuIdNumber : 'Not set';
     final initials = _initials(name);
+    final contactInfo = user?.contactInfo.isNotEmpty == true
+        ? user!.contactInfo
+        : SupabaseService().currentAuthEmail ?? 'Not set';
 
     return Scaffold(
       body: Column(
@@ -143,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'CMU ID ${user?.cmuIdNumber ?? '2023-30123'}',
+                            'CMU ID $cmuId',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.85),
                               fontSize: 12,
@@ -187,7 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 12),
                           _InfoBlock(
                             label: 'CMU ID Number',
-                            value: user?.cmuIdNumber ?? '2023-30123',
+                            value: cmuId,
                           ),
                           const SizedBox(height: 10),
                           _InfoBlock(
@@ -197,7 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 10),
                           _InfoBlock(
                             label: 'Contact Info',
-                            value: user?.contactInfo ?? 'm.arpon@cmu.edu.ph',
+                            value: contactInfo,
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton(

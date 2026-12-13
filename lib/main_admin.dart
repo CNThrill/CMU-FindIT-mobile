@@ -8,8 +8,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await SupabaseService().initialize(
-    supabaseUrl: 'https://YOUR_SUPABASE_PROJECT.supabase.co',
-    supabaseAnonKey: 'YOUR_SUPABASE_ANON_KEY',
+    supabaseUrl: 'https://ypfgnlupbebtzzdrcnov.supabase.co',
+    supabaseAnonKey: 'sb_publishable_EnryQ8fcPQBLxgodset73w_XqeTFIIV',
   );
 
   runApp(const CMUFindItAdminApp());

@@ -33,6 +33,7 @@ class SupabaseService {
 
   bool get isMockMode => _useMock;
   UserModel? get currentUser => _currentUser;
+  String? get currentAuthEmail => _client?.auth.currentUser?.email;
 
   Future<void> initialize({String? supabaseUrl, String? supabaseAnonKey}) async {
     if (supabaseUrl != null &&
@@ -342,6 +343,9 @@ class SupabaseService {
     required String email,
     required String password,
   }) async {
+    // Clear any profile left by a previous session before authenticating.
+    // This prevents a new account from temporarily rendering the old account.
+    _currentUser = null;
     if (_useMock) {
       _currentUser = UserModel(
         userId: 'usr-student-001',
@@ -366,6 +370,26 @@ class SupabaseService {
           _currentUser = UserModel.fromMap(profile);
           return _currentUser;
         }
+
+        // Keep the signed-in account usable even when its profile row was not
+        // created by an older sign-up attempt. The UUID comes from Auth and
+        // is therefore still the correct owner for reports and claims.
+        final metadata = res.user!.userMetadata ?? const <String, dynamic>{};
+        final fallback = UserModel(
+          userId: res.user!.id,
+          cmuIdNumber: (metadata['cmu_id_number'] ?? metadata['cmuid_number'] ?? '').toString(),
+          fullName: (metadata['full_name'] ?? metadata['name'] ?? '').toString(),
+          role: (metadata['role'] ?? 'Student').toString(),
+          contactInfo: res.user!.email ?? email,
+        );
+        try {
+          await _client!.from('User').insert(fallback.toMap());
+        } catch (_) {
+          // A restrictive insert policy should not make the authenticated
+          // account display another user's profile.
+        }
+        _currentUser = fallback;
+        return _currentUser;
       }
       return null;
     }
@@ -388,7 +412,15 @@ class SupabaseService {
       );
       return _currentUser;
     } else {
-      final res = await _client!.auth.signUp(email: email, password: password);
+      final res = await _client!.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'full_name': fullName,
+          'cmu_id_number': cmuIdNumber,
+          'role': role,
+        },
+      );
       if (res.user != null) {
         final user = UserModel(
           userId: res.user!.id,
@@ -397,7 +429,11 @@ class SupabaseService {
           role: role,
           contactInfo: email,
         );
-        await _client!.from('User').insert(user.toMap());
+        // Keep the application retry-safe. A repeated registration callback
+        // updates the same Auth-owned profile instead of creating duplicates.
+        await _client!
+            .from('User')
+            .upsert(user.toMap(), onConflict: 'UserID');
         _currentUser = user;
         return _currentUser;
       }
@@ -449,11 +485,16 @@ class SupabaseService {
       return 'data:$mime;base64,${base64Encode(bytes)}';
     }
     final ext = isPng ? 'png' : 'jpg';
-    final path = 'uploads/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    final userId = _client!.auth.currentUser?.id;
+    if (userId == null) {
+      throw StateError('Sign in before uploading a photo.');
+    }
+    final safeFileName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final path = '$userId/${DateTime.now().millisecondsSinceEpoch}_$safeFileName';
     await _client!.storage.from('item-images').uploadBinary(
           path,
           bytes,
-          fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
+          fileOptions: FileOptions(contentType: 'image/$ext'),
         );
     return _client!.storage.from('item-images').getPublicUrl(path);
   }
@@ -483,8 +524,11 @@ class SupabaseService {
       return _items.where((i) {
         if (!includeAllStatuses &&
             (i.currentStatus == 'Pending' ||
+                i.currentStatus == 'UnderVerification' ||
                 i.currentStatus == 'Rejected' ||
-                i.currentStatus == 'Closed')) {
+                i.currentStatus == 'Closed' ||
+                i.currentStatus == 'Claimed' ||
+                i.currentStatus == 'Released')) {
           return false;
         }
         if (reportType != null && reportType.isNotEmpty && reportType != 'All' && i.reportType != reportType) {
@@ -514,8 +558,11 @@ class SupabaseService {
       if (!includeAllStatuses) {
         query = query
             .neq('CurrentStatus', 'Pending')
+            .neq('CurrentStatus', 'UnderVerification')
             .neq('CurrentStatus', 'Rejected')
-            .neq('CurrentStatus', 'Closed');
+            .neq('CurrentStatus', 'Closed')
+            .neq('CurrentStatus', 'Claimed')
+            .neq('CurrentStatus', 'Released');
       }
 
       if (reportType != null && reportType.isNotEmpty && reportType != 'All') {
@@ -822,11 +869,31 @@ class SupabaseService {
       );
       return updated;
     } else {
-      await _client!
+      final claim = await _client!
           .from('Claim')
           .update({'ClaimStatus': 'Claimed', 'LastModified': DateTime.now().toIso8601String()})
-          .eq('ClaimID', claimId);
-      return null;
+          .eq('ClaimID', claimId)
+          .select('ItemID')
+          .maybeSingle();
+      if (claim == null) {
+        throw StateError('Claim was not updated. Confirm the claim is approved and you are signed in as Admin.');
+      }
+      final itemId = claim['ItemID'] as String;
+      final updatedItems = await _client!
+          .from('ItemRecord')
+          .update({'CurrentStatus': 'Claimed', 'LastModified': DateTime.now().toIso8601String()})
+          .eq('ItemID', itemId)
+          .select();
+      if (updatedItems.isEmpty) {
+        throw StateError('Claim was marked collected, but the item record could not be updated.');
+      }
+      await _insertStatusLogLive(itemId, 'Claimed & released to owner');
+      final refreshed = await _client!
+          .from('Claim')
+          .select('*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
+          .eq('ClaimID', claimId)
+          .maybeSingle();
+      return refreshed == null ? null : ClaimModel.fromMap(refreshed);
     }
   }
 
@@ -1210,12 +1277,20 @@ class SupabaseService {
       );
       return updated;
     } else {
-      await _client!
+      final rows = await _client!
           .from('ItemRecord')
-          .update({'CurrentStatus': newStatus, 'HoldingLocationID': holdingLocationId})
-          .eq('ItemID', itemId);
+          .update({
+            'CurrentStatus': newStatus,
+            'HoldingLocationID': holdingLocationId,
+            'LastModified': DateTime.now().toIso8601String(),
+          })
+          .eq('ItemID', itemId)
+          .select('*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName), HoldingLocation:HoldingLocationID(NodeName)');
+      if (rows.isEmpty) {
+        throw StateError('The item was not updated. Check that you are signed in as Admin.');
+      }
       await _insertStatusLogLive(itemId, '$newStatus • $locName');
-      return null;
+      return ItemRecordModel.fromMap(rows.first);
     }
   }
 }

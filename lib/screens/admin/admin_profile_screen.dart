@@ -101,8 +101,13 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = SupabaseService().currentUser;
-    final name = user?.fullName ?? 'Officer R. Santos';
+    final name = user?.fullName.isNotEmpty == true ? user!.fullName : 'CMU Staff';
     final initials = _initials(name);
+    final staffId = user?.cmuIdNumber.isNotEmpty == true ? user!.cmuIdNumber : 'Not set';
+    final assignedPost = user?.role.isNotEmpty == true ? user!.role : 'Not set';
+    final contactInfo = user?.contactInfo.isNotEmpty == true
+        ? user!.contactInfo
+        : SupabaseService().currentAuthEmail ?? 'Not set';
 
     return Scaffold(
       body: Column(
@@ -143,7 +148,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'CMU Staff ID ${user?.cmuIdNumber ?? '14-0089'}',
+                            'CMU Staff ID $staffId',
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.85),
                               fontSize: 12,
@@ -187,17 +192,17 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                           const SizedBox(height: 12),
                           _StaffInfoRow(
                             label: 'CMU Staff ID',
-                            value: user?.cmuIdNumber ?? '14-0089',
+                            value: staffId,
                           ),
                           const SizedBox(height: 10),
                           _StaffInfoRow(
                             label: 'Assigned Post',
-                            value: user?.role ?? 'Main Gate / Security Office',
+                            value: assignedPost,
                           ),
                           const SizedBox(height: 10),
                           _StaffInfoRow(
                             label: 'Contact Info',
-                            value: user?.contactInfo ?? '0918 555 0142',
+                            value: contactInfo,
                           ),
                           const SizedBox(height: 14),
                           OutlinedButton(

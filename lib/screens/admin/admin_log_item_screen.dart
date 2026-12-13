@@ -31,6 +31,7 @@ class _AdminLogItemScreenState extends State<AdminLogItemScreen> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   String? _photoFileName;
+  bool _isUploadingPhoto = false;
   bool _isSubmitting = false;
 
   List<CategoryModel> _categories = [];
@@ -64,17 +65,30 @@ class _AdminLogItemScreenState extends State<AdminLogItemScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
-      imageQuality: 85,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    final uploadedUrl = await SupabaseService().uploadImageBytes(bytes, picked.name);
-    if (mounted) {
-      setState(() => _photoFileName = uploadedUrl);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _isUploadingPhoto = true);
+      final bytes = await picked.readAsBytes();
+      final uploadedUrl = await SupabaseService().uploadImageBytes(bytes, picked.name);
+      if (!mounted) return;
+      setState(() {
+        _photoFileName = uploadedUrl;
+        _isUploadingPhoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo attached successfully.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isUploadingPhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not attach photo: $error')),
+      );
     }
   }
 
@@ -208,7 +222,7 @@ class _AdminLogItemScreenState extends State<AdminLogItemScreen> {
               ),
               const SizedBox(height: 14),
               InkWell(
-                onTap: _pickPhoto,
+                onTap: _isUploadingPhoto ? null : _pickPhoto,
                 borderRadius: BorderRadius.circular(14),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
@@ -222,7 +236,15 @@ class _AdminLogItemScreenState extends State<AdminLogItemScreen> {
                   ),
                   child: Column(
                     children: [
-                      if (_photoFileName != null) ...[
+                      if (_isUploadingPhoto) ...[
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text('Attaching photo...'),
+                      ] else if (_photoFileName != null) ...[
                         ItemPhotoView(
                           imageUrl: _photoFileName,
                           width: 140,
