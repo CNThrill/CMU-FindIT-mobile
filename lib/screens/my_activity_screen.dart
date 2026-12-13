@@ -68,6 +68,8 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
             location: r.incidentLocationName ?? 'Campus',
             date: r.incidentDateTime,
             status: r.currentStatus,
+            rejectionReason: r.rejectionReason,
+            report: r,
           ),
         );
       }
@@ -82,7 +84,9 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
             date: c.lastModified ?? DateTime.now(),
             status: c.claimStatus == 'UnderVerification'
                 ? 'Under Verification'
-                : (c.claimStatus == 'Approved' ? 'Approved for Release' : c.claimStatus),
+                : (c.claimStatus == 'Approved'
+                    ? 'Approved for Release'
+                    : c.claimStatus),
             claim: c,
           ),
         );
@@ -92,12 +96,82 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
     return entries;
   }
 
+  Future<void> _openEntry(_ActivityEntry entry) async {
+    if (entry.claim != null) {
+      final tab = await Navigator.push<int>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ClaimDetailScreen(claim: entry.claim!),
+        ),
+      );
+      if (!mounted) return;
+      if (tab != null && widget.onNavigateTab != null) {
+        widget.onNavigateTab!(tab);
+      } else {
+        _loadActivity();
+      }
+      return;
+    }
+
+    final report = entry.report;
+    if (report == null) return;
+    final submitAgain = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(report.itemName),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Report ID: ${report.itemId}'),
+              Text('Type: ${report.reportType}'),
+              Text('Status: ${report.currentStatus}'),
+              Text('Location: ${report.incidentLocationName ?? 'Campus'}'),
+              const SizedBox(height: 10),
+              Text(report.description),
+              if (report.currentStatus == 'Rejected' &&
+                  (report.rejectionReason?.isNotEmpty ?? false)) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Reason for rejection',
+                  style: TextStyle(
+                    color: AppColors.dangerRed,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(report.rejectionReason!),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Close'),
+          ),
+          if (report.currentStatus == 'Rejected')
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Report again'),
+            ),
+        ],
+      ),
+    );
+    if (submitAgain == true && mounted && widget.onNavigateTab != null) {
+      widget.onNavigateTab!(2);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = _buildEntries();
     final now = DateTime.now();
-    final recent = entries.where((e) => now.difference(e.date).inDays < 2).toList();
-    final pastWeek = entries.where((e) => now.difference(e.date).inDays >= 2).toList();
+    final recent =
+        entries.where((e) => now.difference(e.date).inDays < 2).toList();
+    final pastWeek =
+        entries.where((e) => now.difference(e.date).inDays >= 2).toList();
 
     return Scaffold(
       appBar: AppBar(title: const CmuFindItLogo(height: 30)),
@@ -120,13 +194,16 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                         side: BorderSide(
-                          color: _filter == f ? AppColors.darkGreen : AppColors.borderLight,
+                          color: _filter == f
+                              ? AppColors.darkGreen
+                              : AppColors.borderLight,
                         ),
                       ),
                       labelStyle: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _filter == f ? Colors.white : AppColors.textPrimary,
+                        color:
+                            _filter == f ? Colors.white : AppColors.textPrimary,
                       ),
                       onSelected: (_) => setState(() => _filter = f),
                     ),
@@ -148,7 +225,8 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
                             child: Center(
                               child: Text(
                                 'No activity recorded yet.',
-                                style: TextStyle(color: AppColors.textSecondary),
+                                style:
+                                    TextStyle(color: AppColors.textSecondary),
                               ),
                             ),
                           ),
@@ -167,21 +245,7 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
                           for (final e in recent) ...[
                             _ActivityRowCard(
                               entry: e,
-                              onTap: e.claim == null
-                                  ? null
-                                  : () async {
-                                      final tab = await Navigator.push<int>(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ClaimDetailScreen(claim: e.claim!),
-                                        ),
-                                      );
-                                      if (tab != null && widget.onNavigateTab != null) {
-                                        widget.onNavigateTab!(tab);
-                                      } else {
-                                        _loadActivity();
-                                      }
-                                    },
+                              onTap: () => _openEntry(e),
                             ),
                             const SizedBox(height: 10),
                           ],
@@ -201,21 +265,7 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
                           for (final e in pastWeek) ...[
                             _ActivityRowCard(
                               entry: e,
-                              onTap: e.claim == null
-                                  ? null
-                                  : () async {
-                                      final tab = await Navigator.push<int>(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => ClaimDetailScreen(claim: e.claim!),
-                                        ),
-                                      );
-                                      if (tab != null && widget.onNavigateTab != null) {
-                                        widget.onNavigateTab!(tab);
-                                      } else {
-                                        _loadActivity();
-                                      }
-                                    },
+                              onTap: () => _openEntry(e),
                             ),
                             const SizedBox(height: 10),
                           ],
@@ -236,7 +286,9 @@ class _ActivityEntry {
   final String location;
   final DateTime date;
   final String status;
+  final String? rejectionReason;
   final ClaimModel? claim;
+  final ItemRecordModel? report;
 
   _ActivityEntry({
     required this.title,
@@ -244,7 +296,9 @@ class _ActivityEntry {
     required this.location,
     required this.date,
     required this.status,
+    this.rejectionReason,
     this.claim,
+    this.report,
   });
 }
 
@@ -257,7 +311,9 @@ class _ActivityRowCard extends StatelessWidget {
   Color _dotColor(String s) {
     if (s == 'Reported') return AppColors.gold;
     if (s == 'Under Verification') return const Color(0xFFD97706);
-    if (s == 'Found' || s == 'Approved for Release') return AppColors.primaryGreen;
+    if (s == 'Found' || s == 'Approved for Release') {
+      return AppColors.primaryGreen;
+    }
     if (s == 'Claimed' || s == 'Released') return AppColors.darkGreen;
     if (s == 'Rejected') return AppColors.dangerRed;
     return AppColors.primaryGreen;
@@ -275,7 +331,9 @@ class _ActivityRowCard extends StatelessWidget {
   Color _badgeFg(String s) {
     if (s == 'Reported') return const Color(0xFF8A6500);
     if (s == 'Under Verification') return const Color(0xFFB54708);
-    if (s == 'Found' || s == 'Approved for Release') return AppColors.primaryGreen;
+    if (s == 'Found' || s == 'Approved for Release') {
+      return AppColors.primaryGreen;
+    }
     if (s == 'Claimed' || s == 'Released') return Colors.white;
     if (s == 'Rejected') return AppColors.dangerRed;
     return AppColors.primaryGreen;
@@ -323,7 +381,8 @@ class _ActivityRowCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 3),
                           decoration: BoxDecoration(
                             color: _badgeBg(entry.status),
                             borderRadius: BorderRadius.circular(12),
@@ -343,7 +402,8 @@ class _ActivityRowCard extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: AppColors.softGreen,
                             borderRadius: BorderRadius.circular(8),
@@ -371,6 +431,18 @@ class _ActivityRowCard extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (entry.status == 'Rejected' &&
+                        (entry.rejectionReason?.isNotEmpty ?? false)) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        'Reason: ${entry.rejectionReason}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.dangerRed,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -394,33 +466,31 @@ class ClaimDetailScreen extends StatefulWidget {
 class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   late ClaimModel _claim;
   List<StatusLogModel> _logs = [];
-  bool _isUpdating = false;
 
   @override
   void initState() {
     super.initState();
     _claim = widget.claim;
-    _loadLogs();
+    _refreshClaimDetails();
   }
 
-  Future<void> _loadLogs() async {
-    final logs = await SupabaseService().getStatusLogsForItem(_claim.itemId);
-    if (mounted) {
-      setState(() => _logs = logs);
-    }
-  }
-
-  Future<void> _confirmPickup() async {
-    setState(() => _isUpdating = true);
-    final updated = await SupabaseService().markClaimPickedUp(_claim.claimId);
-    await _loadLogs();
-    if (mounted) {
+  Future<void> _refreshClaimDetails() async {
+    try {
+      final service = SupabaseService();
+      final results = await Future.wait([
+        service.getClaimById(_claim.claimId),
+        service.getStatusLogsForItem(_claim.itemId),
+      ]);
+      if (!mounted) return;
       setState(() {
-        if (updated != null) _claim = updated;
-        _isUpdating = false;
+        final freshClaim = results[0] as ClaimModel?;
+        if (freshClaim != null) _claim = freshClaim;
+        _logs = results[1] as List<StatusLogModel>;
       });
+    } catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Item marked as Claimed at Security Office.')),
+        SnackBar(content: Text('Could not refresh claim status: $error')),
       );
     }
   }
@@ -429,11 +499,22 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   Widget build(BuildContext context) {
     final isApproved = _claim.claimStatus == 'Approved';
     final isRejected = _claim.claimStatus == 'Rejected';
-    final isClaimed = _claim.claimStatus == 'Claimed' || _claim.claimStatus == 'Released';
-    final dateStr = DateFormat('MMM d, yyyy').format(_claim.lastModified ?? DateTime.now());
+    final isClaimed =
+        _claim.claimStatus == 'Claimed' || _claim.claimStatus == 'Released';
+    final dateStr =
+        DateFormat('MMM d, yyyy').format(_claim.lastModified ?? DateTime.now());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Claim Details')),
+      appBar: AppBar(
+        title: const Text('Claim Details'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh status',
+            onPressed: _refreshClaimDetails,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -471,7 +552,8 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                         const SizedBox(height: 3),
                         Text(
                           '${_claim.holdingLocationName ?? 'Security Office'} • $dateStr',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textSecondary),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -479,7 +561,9 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: isRejected ? AppColors.dangerRed : AppColors.primaryGreen,
+                            color: isRejected
+                                ? AppColors.dangerRed
+                                : AppColors.primaryGreen,
                           ),
                         ),
                       ],
@@ -508,16 +592,19 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   if (_logs.isEmpty)
                     const Text(
                       'No status log entries yet.',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 13),
                     )
                   else
                     for (var i = 0; i < _logs.length; i++)
                       _TimelineRow(
                         title: _logs[i].lifecycleState,
-                        subtitle:
-                            DateFormat('MMM d, h:mm a').format(_logs[i].timestamp),
-                        isRejected:
-                            _logs[i].lifecycleState.toLowerCase().contains('reject'),
+                        subtitle: DateFormat('MMM d, h:mm a')
+                            .format(_logs[i].timestamp),
+                        isRejected: _logs[i]
+                            .lifecycleState
+                            .toLowerCase()
+                            .contains('reject'),
                         isLast: i == _logs.length - 1,
                       ),
                 ],
@@ -623,12 +710,17 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
                   Text(
                     _claim.pickupInstructions ??
                         'Present your CMU ID at ${_claim.holdingLocationName ?? 'the Security Office'} to collect your item.',
-                    style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textPrimary),
                   ),
-                  const SizedBox(height: 14),
-                  ElevatedButton(
-                    onPressed: _isUpdating ? null : _confirmPickup,
-                    child: const Text('Confirm Pick Up'),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Show these instructions to security staff when collecting the item. Staff will confirm the release in the Admin app.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -701,7 +793,8 @@ class _TimelineRow extends StatelessWidget {
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
-                  color: isRejected ? AppColors.dangerRed : AppColors.primaryGreen,
+                  color:
+                      isRejected ? AppColors.dangerRed : AppColors.primaryGreen,
                   shape: BoxShape.circle,
                 ),
                 child: isRejected
@@ -730,12 +823,15 @@ class _TimelineRow extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13.5,
-                      color: isRejected ? AppColors.dangerRed : AppColors.darkGreen,
+                      color: isRejected
+                          ? AppColors.dangerRed
+                          : AppColors.darkGreen,
                     ),
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ],
               ),

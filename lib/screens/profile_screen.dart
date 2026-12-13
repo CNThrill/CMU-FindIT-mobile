@@ -17,7 +17,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _notificationsEnabled = true;
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return 'U';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -64,7 +65,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Text(
                 'You can sign back in anytime.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                style:
+                    TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 18),
               ElevatedButton(
@@ -101,8 +103,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = SupabaseService().currentUser;
-    final name = user?.fullName.isNotEmpty == true ? user!.fullName : 'CMU User';
-    final cmuId = user?.cmuIdNumber.isNotEmpty == true ? user!.cmuIdNumber : 'Not set';
+    final name =
+        user?.fullName.isNotEmpty == true ? user!.fullName : 'CMU User';
+    final cmuId =
+        user?.cmuIdNumber.isNotEmpty == true ? user!.cmuIdNumber : 'Not set';
     final initials = _initials(name);
     final contactInfo = user?.contactInfo.isNotEmpty == true
         ? user!.contactInfo
@@ -231,7 +235,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Notifications', style: TextStyle(fontSize: 13.5)),
+                              const Text('Notifications',
+                                  style: TextStyle(fontSize: 13.5)),
                               Switch(
                                 value: _notificationsEnabled,
                                 activeThumbColor: Colors.white,
@@ -263,10 +268,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             child: const Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text('About CMU FindIt', style: TextStyle(fontSize: 13.5)),
-                                  Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                                  Text('About CMU FindIt',
+                                      style: TextStyle(fontSize: 13.5)),
+                                  Icon(Icons.chevron_right,
+                                      color: AppColors.textSecondary),
                                 ],
                               ),
                             ),
@@ -363,7 +371,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return 'U';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -375,7 +384,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     await SupabaseService().updateProfile(
       fullName: _nameController.text.trim(),
       cmuIdNumber: _idController.text.trim(),
-      role: _roleController.text.trim(),
       contactInfo: _contactController.text.trim(),
     );
     if (mounted) {
@@ -396,32 +404,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             children: [
               const SizedBox(height: 6),
-              Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: AppColors.gold,
-                    child: Text(
-                      initials,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkGreen,
-                      ),
-                    ),
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: AppColors.gold,
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkGreen,
                   ),
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryGreen,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                    child: const Icon(Icons.add, size: 15, color: Colors.white),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 18),
               Card(
@@ -432,46 +425,55 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       const Text(
                         'Full Name',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 5),
                       TextFormField(
                         controller: _nameController,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Enter your full name' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Enter your full name'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       const Text(
                         'CMU ID Number',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 5),
                       TextFormField(
                         controller: _idController,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Enter your CMU ID' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Enter your CMU ID'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       const Text(
                         'Role',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 5),
                       TextFormField(
                         controller: _roleController,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Enter your role' : null,
+                        readOnly: true,
+                        decoration: const InputDecoration(
+                          suffixIcon: Icon(Icons.lock_outline),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       const Text(
                         'Contact Info',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 5),
                       TextFormField(
                         controller: _contactController,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Enter contact info' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Enter contact info'
+                            : null,
                       ),
                       const SizedBox(height: 22),
                       Row(

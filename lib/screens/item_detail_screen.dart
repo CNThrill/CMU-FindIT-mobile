@@ -20,6 +20,9 @@ class ItemDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFound = item.reportType == 'Found';
     final dateStr = DateFormat('MMM d, yyyy').format(item.incidentDateTime);
+    final displayedLocation = isFound
+        ? (item.holdingLocationName ?? item.incidentLocationName ?? 'Campus')
+        : (item.incidentLocationName ?? 'Campus');
 
     return Scaffold(
       appBar: AppBar(title: const Text('Item Details')),
@@ -63,9 +66,7 @@ class ItemDetailScreen extends StatelessWidget {
                                 const SizedBox(height: 8),
                                 _MetaField(
                                   label: isFound ? 'Holding Location' : 'Campus Location',
-                                  value: item.holdingLocationName ??
-                                      item.incidentLocationName ??
-                                      'Library Front Desk',
+                                  value: displayedLocation,
                                 ),
                               ],
                             ),

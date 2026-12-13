@@ -22,7 +22,7 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final _searchController = TextEditingController();
-  String _filter = 'Pending'; // Pending, Lost, Found
+  String _filter = 'Pending'; // Pending, Lost, Found, Rejected
   List<ItemRecordModel> _items = [];
   bool _isLoading = true;
 
@@ -61,7 +61,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return 'RS';
     if (parts.length == 1) return parts[0][0].toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -131,7 +132,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           color: AppColors.textSecondary,
                           fontSize: 13,
                         ),
-                        prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
+                        prefixIcon: const Icon(Icons.search,
+                            color: AppColors.textSecondary),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear),
@@ -143,7 +145,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             : null,
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 11),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(28),
                           borderSide: BorderSide.none,
@@ -154,7 +157,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(28),
-                          borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
+                          borderSide: const BorderSide(
+                              color: AppColors.gold, width: 1.5),
                         ),
                       ),
                     ),
@@ -164,38 +168,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
 
-          // Pinned filter chips (Pending | Lost | Found)
+          // Pinned report status filters.
           Container(
             color: AppColors.creamBackground,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                for (final f in ['Pending', 'Lost', 'Found'])
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: ChoiceChip(
-                      label: Text(f),
-                      selected: _filter == f,
-                      showCheckmark: false,
-                      selectedColor: AppColors.darkGreen,
-                      backgroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                          color: _filter == f ? AppColors.darkGreen : AppColors.borderLight,
-                        ),
+                for (final f in ['Pending', 'Lost', 'Found', 'Rejected'])
+                  ChoiceChip(
+                    label: Text(f),
+                    selected: _filter == f,
+                    showCheckmark: false,
+                    selectedColor: AppColors.darkGreen,
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: _filter == f
+                            ? AppColors.darkGreen
+                            : AppColors.borderLight,
                       ),
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _filter == f ? Colors.white : AppColors.textPrimary,
-                      ),
-                      onSelected: (_) {
-                        setState(() => _filter = f);
-                        _loadReports();
-                      },
                     ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color:
+                          _filter == f ? Colors.white : AppColors.textPrimary,
+                    ),
+                    onSelected: (_) {
+                      setState(() => _filter = f);
+                      _loadReports();
+                    },
                   ),
               ],
             ),
@@ -215,7 +221,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             Center(
                               child: Text(
                                 'No reports in this queue.',
-                                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                                style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 14),
                               ),
                             ),
                           ],
@@ -224,7 +232,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                           itemCount: _items.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
                           itemBuilder: (context, index) {
                             final item = _items[index];
                             return _AdminQueueCard(
@@ -233,7 +242,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 final tab = await Navigator.push<int>(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => VerifyReportScreen(item: item),
+                                    builder: (_) =>
+                                        VerifyReportScreen(item: item),
                                   ),
                                 );
                                 if (tab != null && mounted) {
@@ -281,7 +291,8 @@ class _AdminQueueCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
@@ -301,7 +312,8 @@ class _AdminQueueCard extends StatelessWidget {
                 children: [
                   Expanded(child: _QueuePill(text: item.itemName)),
                   const SizedBox(width: 8),
-                  Expanded(child: _QueuePill(text: item.categoryName ?? 'General')),
+                  Expanded(
+                      child: _QueuePill(text: item.categoryName ?? 'General')),
                 ],
               ),
               const SizedBox(height: 8),
@@ -309,7 +321,9 @@ class _AdminQueueCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _QueuePill(
-                      text: item.incidentLocationName ?? item.holdingLocationName ?? 'Campus',
+                      text: item.incidentLocationName ??
+                          item.holdingLocationName ??
+                          'Campus',
                     ),
                   ),
                   const SizedBox(width: 8),

@@ -48,25 +48,72 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
     );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${widget.item.itemId} posted to User Home Feed.')),
+        SnackBar(
+            content: Text('${widget.item.itemId} posted to User Home Feed.')),
       );
       Navigator.pop(context);
     }
   }
 
   Future<void> _rejectReport() async {
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reject report'),
+        content: TextField(
+          controller: reasonController,
+          autofocus: true,
+          maxLines: 3,
+          maxLength: 300,
+          decoration: const InputDecoration(
+            labelText: 'Reason for rejection',
+            hintText: 'Explain what needs to be corrected',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final value = reasonController.text.trim();
+              if (value.isEmpty) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Reject report'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.isEmpty || !mounted) return;
+
     setState(() => _isSaving = true);
-    await SupabaseService().rejectReport(itemId: widget.item.itemId);
-    if (mounted) {
+    try {
+      await SupabaseService().rejectReport(
+        itemId: widget.item.itemId,
+        rejectionReason: reason,
+      );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${widget.item.itemId} marked as Rejected.')),
       );
       Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not reject report: $error')),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isRejected = widget.item.currentStatus == 'Rejected';
     return Scaffold(
       appBar: AppBar(title: const Text('Verify Report')),
       body: Column(
@@ -97,7 +144,9 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                               children: [
                                 const Text(
                                   'Item Name',
-                                  style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                                  style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: AppColors.textSecondary),
                                 ),
                                 Text(
                                   widget.item.itemName,
@@ -110,7 +159,9 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                                 const SizedBox(height: 6),
                                 const Text(
                                   'Category',
-                                  style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                                  style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: AppColors.textSecondary),
                                 ),
                                 Text(
                                   widget.item.categoryName ?? 'General',
@@ -123,18 +174,21 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                                 const SizedBox(height: 6),
                                 const Text(
                                   'Holding Location',
-                                  style: TextStyle(fontSize: 10.5, color: AppColors.textSecondary),
+                                  style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: AppColors.textSecondary),
                                 ),
                                 const SizedBox(height: 4),
                                 DropdownButtonFormField<String>(
                                   isExpanded: true,
-                                  initialValue: _locations.any(
-                                          (l) => l.locationId == _selectedHoldingLocationId)
+                                  initialValue: _locations.any((l) =>
+                                          l.locationId ==
+                                          _selectedHoldingLocationId)
                                       ? _selectedHoldingLocationId
                                       : null,
                                   decoration: const InputDecoration(
-                                    contentPadding:
-                                        EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
                                   ),
                                   items: _locations
                                       .map((l) => DropdownMenuItem(
@@ -142,12 +196,13 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                                             child: Text(
                                               l.nodeName,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 12),
+                                              style:
+                                                  const TextStyle(fontSize: 12),
                                             ),
                                           ))
                                       .toList(),
-                                  onChanged: (val) =>
-                                      setState(() => _selectedHoldingLocationId = val),
+                                  onChanged: (val) => setState(
+                                      () => _selectedHoldingLocationId = val),
                                 ),
                               ],
                             ),
@@ -158,11 +213,13 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 4),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.primaryGreen, width: 1.2),
+                            border: Border.all(
+                                color: AppColors.primaryGreen, width: 1.2),
                           ),
                           child: Text(
                             widget.item.itemId,
@@ -199,6 +256,21 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
                           ),
                         ),
                       ),
+                      if (isRejected &&
+                          (widget.item.rejectionReason?.isNotEmpty ??
+                              false)) ...[
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Rejection reason',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.dangerRed,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(widget.item.rejectionReason!),
+                      ],
                     ],
                   ),
                 ),
@@ -208,21 +280,23 @@ class _VerifyReportScreenState extends State<VerifyReportScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: Column(
-              children: [
-                ElevatedButton(
-                  onPressed: _isSaving ? null : _verifyAndPost,
-                  child: const Text('Verify & Post'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: _isSaving ? null : _rejectReport,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.dangerRed,
-                    side: const BorderSide(color: AppColors.dangerRed),
-                  ),
-                  child: const Text('Reject'),
-                ),
-              ],
+              children: isRejected
+                  ? const [Text('This report has already been rejected.')]
+                  : [
+                      ElevatedButton(
+                        onPressed: _isSaving ? null : _verifyAndPost,
+                        child: const Text('Verify & Post'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: _isSaving ? null : _rejectReport,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.dangerRed,
+                          side: const BorderSide(color: AppColors.dangerRed),
+                        ),
+                        child: const Text('Reject'),
+                      ),
+                    ],
             ),
           ),
         ],

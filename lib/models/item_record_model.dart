@@ -9,8 +9,10 @@ class ItemRecordModel {
   final DateTime incidentDateTime;
   final String? holdingLocationId;
   final String? imageUrl;
-  final String currentStatus; // Reported, Found, UnderVerification, Claimed, Released, Closed
+  final String
+      currentStatus; // Reported, Found, UnderVerification, Claimed, Released, Closed
   final DateTime? lastModified;
+  final String? rejectionReason;
 
   // Joined presentation helpers
   final String? categoryName;
@@ -30,6 +32,7 @@ class ItemRecordModel {
     this.imageUrl,
     required this.currentStatus,
     this.lastModified,
+    this.rejectionReason,
     this.categoryName,
     this.incidentLocationName,
     this.holdingLocationName,
@@ -53,7 +56,9 @@ class ItemRecordModel {
       lastModified: map['LastModified'] != null
           ? DateTime.tryParse(map['LastModified'])
           : null,
-      categoryName: map['Category'] != null ? map['Category']['CategoryName'] : null,
+      rejectionReason: map['RejectionReason'],
+      categoryName:
+          map['Category'] != null ? map['Category']['CategoryName'] : null,
       incidentLocationName: map['IncidentLocation'] != null
           ? map['IncidentLocation']['NodeName']
           : null,
@@ -77,6 +82,7 @@ class ItemRecordModel {
       'ImageURL': imageUrl,
       'CurrentStatus': currentStatus,
       'LastModified': DateTime.now().toIso8601String(),
+      'RejectionReason': rejectionReason,
     };
   }
 }

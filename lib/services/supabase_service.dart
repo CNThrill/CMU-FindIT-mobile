@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_model.dart';
@@ -23,6 +24,7 @@ class SupabaseService {
   SupabaseClient? _client;
   bool _useMock = true;
   int _sequence = 43;
+  final Random _idRandom = Random.secure();
 
   UserModel? _currentUser;
   final List<LocationModel> _locations = [];
@@ -35,7 +37,17 @@ class SupabaseService {
   UserModel? get currentUser => _currentUser;
   String? get currentAuthEmail => _client?.auth.currentUser?.email;
 
-  Future<void> initialize({String? supabaseUrl, String? supabaseAnonKey}) async {
+  String _newLiveId(String prefix) {
+    // Client-side counters reset on app restart and can collide with existing
+    // database rows. Combine the current microsecond timestamp with a random
+    // suffix so independently installed clients can create IDs safely.
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final nonce = _idRandom.nextInt(1000000).toString().padLeft(6, '0');
+    return '$prefix-$timestamp-$nonce';
+  }
+
+  Future<void> initialize(
+      {String? supabaseUrl, String? supabaseAnonKey}) async {
     if (supabaseUrl != null &&
         supabaseAnonKey != null &&
         supabaseUrl.isNotEmpty &&
@@ -69,22 +81,58 @@ class SupabaseService {
   void _seedMockData() {
     _locations.clear();
     _locations.addAll([
-      LocationModel(locationId: 'LOC-01', nodeName: 'Main Gate Guard Post', nodeType: 'GuardStation'),
-      LocationModel(locationId: 'LOC-02', nodeName: 'University Library Post', nodeType: 'GuardStation'),
-      LocationModel(locationId: 'LOC-03', nodeName: 'College of Information Sciences', nodeType: 'CollegeBuilding'),
-      LocationModel(locationId: 'LOC-04', nodeName: 'College of Engineering Post', nodeType: 'GuardStation'),
-      LocationModel(locationId: 'LOC-05', nodeName: 'University Grandstand / Oval', nodeType: 'CommonArea'),
-      LocationModel(locationId: 'LOC-06', nodeName: 'Administration Building Guard Post', nodeType: 'GuardStation'),
+      LocationModel(
+          locationId: 'LOC-01',
+          nodeName: 'Main Gate Guard Post',
+          nodeType: 'GuardStation'),
+      LocationModel(
+          locationId: 'LOC-02',
+          nodeName: 'University Library Post',
+          nodeType: 'GuardStation'),
+      LocationModel(
+          locationId: 'LOC-03',
+          nodeName: 'College of Information Sciences',
+          nodeType: 'CollegeBuilding'),
+      LocationModel(
+          locationId: 'LOC-04',
+          nodeName: 'College of Engineering Post',
+          nodeType: 'GuardStation'),
+      LocationModel(
+          locationId: 'LOC-05',
+          nodeName: 'University Grandstand / Oval',
+          nodeType: 'CommonArea'),
+      LocationModel(
+          locationId: 'LOC-06',
+          nodeName: 'Administration Building Guard Post',
+          nodeType: 'GuardStation'),
     ]);
 
     _categories.clear();
     _categories.addAll([
-      CategoryModel(categoryId: 'CAT-01', categoryName: 'IDs & Cards', tierLevel: 'Primary'),
-      CategoryModel(categoryId: 'CAT-02', categoryName: 'Electronics & Gadgets', tierLevel: 'Primary'),
-      CategoryModel(categoryId: 'CAT-03', categoryName: 'Bags & Wallets', tierLevel: 'Primary'),
-      CategoryModel(categoryId: 'CAT-04', categoryName: 'Tumblers & Bottles', tierLevel: 'Primary'),
-      CategoryModel(categoryId: 'CAT-05', categoryName: 'Books & School Supplies', tierLevel: 'Primary'),
-      CategoryModel(categoryId: 'CAT-06', categoryName: 'Personal Accessories', tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-01',
+          categoryName: 'IDs & Cards',
+          tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-02',
+          categoryName: 'Electronics & Gadgets',
+          tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-03',
+          categoryName: 'Bags & Wallets',
+          tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-04',
+          categoryName: 'Tumblers & Bottles',
+          tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-05',
+          categoryName: 'Books & School Supplies',
+          tierLevel: 'Primary'),
+      CategoryModel(
+          categoryId: 'CAT-06',
+          categoryName: 'Personal Accessories',
+          tierLevel: 'Primary'),
     ]);
 
     _currentUser = UserModel(
@@ -103,9 +151,11 @@ class SupabaseService {
         categoryId: 'CAT-04',
         itemName: 'Hydro Flask Water Tumbler (Black, 32oz)',
         reportType: 'Found',
-        description: 'Black insulated tumbler found near the bleachers. Specific sticker details withheld for verification.',
+        description:
+            'Black insulated tumbler found near the bleachers. Specific sticker details withheld for verification.',
         incidentLocationId: 'LOC-05',
-        incidentDateTime: DateTime.now().subtract(const Duration(days: 1, hours: 3)),
+        incidentDateTime:
+            DateTime.now().subtract(const Duration(days: 1, hours: 3)),
         holdingLocationId: 'LOC-01',
         imageUrl: 'assets/images/tumbler.jpg',
         currentStatus: 'Found',
@@ -119,7 +169,8 @@ class SupabaseService {
         categoryId: 'CAT-01',
         itemName: 'CMU Student ID Card',
         reportType: 'Found',
-        description: 'Undergraduate student ID found along the 2nd floor corridor. Name and ID number masked for privacy.',
+        description:
+            'Undergraduate student ID found along the 2nd floor corridor. Name and ID number masked for privacy.',
         incidentLocationId: 'LOC-03',
         incidentDateTime: DateTime.now().subtract(const Duration(hours: 5)),
         holdingLocationId: 'LOC-03',
@@ -135,7 +186,8 @@ class SupabaseService {
         categoryId: 'CAT-02',
         itemName: 'Casio Scientific Calculator (Black)',
         reportType: 'Found',
-        description: 'Scientific calculator left on a drafting table. Markings on the back cover withheld for owner verification.',
+        description:
+            'Scientific calculator left on a drafting table. Markings on the back cover withheld for owner verification.',
         incidentLocationId: 'LOC-04',
         incidentDateTime: DateTime.now().subtract(const Duration(hours: 9)),
         holdingLocationId: 'LOC-04',
@@ -151,9 +203,11 @@ class SupabaseService {
         categoryId: 'CAT-03',
         itemName: 'Brown Leather Bifold Wallet',
         reportType: 'Found',
-        description: 'Turned in at the University Library front desk. Contents are secured and masked.',
+        description:
+            'Turned in at the University Library front desk. Contents are secured and masked.',
         incidentLocationId: 'LOC-02',
-        incidentDateTime: DateTime.now().subtract(const Duration(days: 1, hours: 8)),
+        incidentDateTime:
+            DateTime.now().subtract(const Duration(days: 1, hours: 8)),
         holdingLocationId: 'LOC-02',
         imageUrl: 'assets/images/wallet.jpg',
         currentStatus: 'Found',
@@ -167,9 +221,11 @@ class SupabaseService {
         categoryId: 'CAT-06',
         itemName: 'Blue Foldable Umbrella',
         reportType: 'Found',
-        description: 'Compact blue umbrella left by the Main Gate waiting shed.',
+        description:
+            'Compact blue umbrella left by the Main Gate waiting shed.',
         incidentLocationId: 'LOC-01',
-        incidentDateTime: DateTime.now().subtract(const Duration(days: 2, hours: 4)),
+        incidentDateTime:
+            DateTime.now().subtract(const Duration(days: 2, hours: 4)),
         holdingLocationId: 'LOC-01',
         imageUrl: 'assets/images/umbrella.jpg',
         currentStatus: 'Found',
@@ -183,7 +239,8 @@ class SupabaseService {
         categoryId: 'CAT-02',
         itemName: 'Scientific Calculator (Casio fx-991EX)',
         reportType: 'Lost',
-        description: 'Black and white casing with handwritten initials "MRA" inside the slide cover.',
+        description:
+            'Black and white casing with handwritten initials "MRA" inside the slide cover.',
         incidentLocationId: 'LOC-04',
         incidentDateTime: DateTime.now().subtract(const Duration(days: 2)),
         holdingLocationId: null,
@@ -198,7 +255,8 @@ class SupabaseService {
         categoryId: 'CAT-03',
         itemName: 'Leather Wallet (Dark Brown)',
         reportType: 'Lost',
-        description: 'Lost around the Library 2nd floor reading area. Contains bus pass and spare key.',
+        description:
+            'Lost around the Library 2nd floor reading area. Contains bus pass and spare key.',
         incidentLocationId: 'LOC-02',
         incidentDateTime: DateTime.now().subtract(const Duration(days: 3)),
         holdingLocationId: null,
@@ -213,7 +271,8 @@ class SupabaseService {
         categoryId: 'CAT-02',
         itemName: 'Black Wireless Earbuds',
         reportType: 'Found',
-        description: 'Black wireless earbuds in a small black charging case. Found on a table near the second-floor reading area.',
+        description:
+            'Black wireless earbuds in a small black charging case. Found on a table near the second-floor reading area.',
         incidentLocationId: 'LOC-02',
         incidentDateTime: DateTime.now().subtract(const Duration(hours: 2)),
         holdingLocationId: 'LOC-01',
@@ -229,7 +288,8 @@ class SupabaseService {
         categoryId: 'CAT-04',
         itemName: 'Blue Water Bottle',
         reportType: 'Lost',
-        description: 'Insulated 1L blue tumbler last seen near the University Grandstand bleachers.',
+        description:
+            'Insulated 1L blue tumbler last seen near the University Grandstand bleachers.',
         incidentLocationId: 'LOC-05',
         incidentDateTime: DateTime.now().subtract(const Duration(hours: 4)),
         holdingLocationId: null,
@@ -248,7 +308,8 @@ class SupabaseService {
         claimantId: 'usr-student-001',
         claimantName: 'Juan Dela Cruz',
         claimantCmuId: '22-0457',
-        supportingEvidence: 'Has a dent on the bottom rim and a "CMU Supreme Student Council" sticker.',
+        supportingEvidence:
+            'Has a dent on the bottom rim and a "CMU Supreme Student Council" sticker.',
         claimStatus: 'UnderVerification',
         itemName: 'Hydro Flask Water Tumbler (Black, 32oz)',
         holdingLocationName: 'Main Gate Guard Post',
@@ -260,9 +321,11 @@ class SupabaseService {
         claimantId: 'usr-student-05',
         claimantName: 'Maria Reyes',
         claimantCmuId: '21-1180',
-        supportingEvidence: 'ID number 21-1180, BSIT-3C, wearing green CMU lanyard with silver clasp.',
+        supportingEvidence:
+            'ID number 21-1180, BSIT-3C, wearing green CMU lanyard with silver clasp.',
         claimStatus: 'Approved',
-        pickupInstructions: 'Present valid CMU ID at Security Office, Admin Building. Mon-Fri, 8:00 AM–5:00 PM.',
+        pickupInstructions:
+            'Present valid CMU ID at Security Office, Admin Building. Mon-Fri, 8:00 AM–5:00 PM.',
         verifiedById: 'usr-admin-01',
         itemName: 'CMU Student ID Card',
         holdingLocationName: 'College of Information Sciences',
@@ -274,9 +337,11 @@ class SupabaseService {
         claimantId: 'usr-student-001',
         claimantName: 'Marc Randolph H. Arpon',
         claimantCmuId: '2023-30123',
-        supportingEvidence: 'Handle has a white cord loop and small initials written inside the strap.',
+        supportingEvidence:
+            'Handle has a white cord loop and small initials written inside the strap.',
         claimStatus: 'Approved',
-        pickupInstructions: 'Present your valid CMU Student ID at the Main Gate Guard Post (7:00 AM - 5:00 PM) and reference Claim ID CLM-2026-0015.',
+        pickupInstructions:
+            'Present your valid CMU Student ID at the Main Gate Guard Post (7:00 AM - 5:00 PM) and reference Claim ID CLM-2026-0015.',
         verifiedById: 'guard-01',
         itemName: 'Blue Foldable Umbrella',
         holdingLocationName: 'Main Gate Guard Post',
@@ -288,9 +353,11 @@ class SupabaseService {
         claimantId: 'usr-student-001',
         claimantName: 'Marc Randolph H. Arpon',
         claimantCmuId: '2023-30123',
-        supportingEvidence: 'Lost my ID near the CIS corridor yesterday afternoon.',
+        supportingEvidence:
+            'Lost my ID near the CIS corridor yesterday afternoon.',
         claimStatus: 'Rejected',
-        rejectionReason: 'Provided details did not match the cardholder name and ID number on file. Please resubmit with your exact ID number and lanyard description.',
+        rejectionReason:
+            'Provided details did not match the cardholder name and ID number on file. Please resubmit with your exact ID number and lanyard description.',
         verifiedById: 'guard-02',
         itemName: 'CMU Student ID Card',
         holdingLocationName: 'College of Information Sciences',
@@ -377,8 +444,11 @@ class SupabaseService {
         final metadata = res.user!.userMetadata ?? const <String, dynamic>{};
         final fallback = UserModel(
           userId: res.user!.id,
-          cmuIdNumber: (metadata['cmu_id_number'] ?? metadata['cmuid_number'] ?? '').toString(),
-          fullName: (metadata['full_name'] ?? metadata['name'] ?? '').toString(),
+          cmuIdNumber:
+              (metadata['cmu_id_number'] ?? metadata['cmuid_number'] ?? '')
+                  .toString(),
+          fullName:
+              (metadata['full_name'] ?? metadata['name'] ?? '').toString(),
           role: (metadata['role'] ?? 'Student').toString(),
           contactInfo: res.user!.email ?? email,
         );
@@ -431,9 +501,7 @@ class SupabaseService {
         );
         // Keep the application retry-safe. A repeated registration callback
         // updates the same Auth-owned profile instead of creating duplicates.
-        await _client!
-            .from('User')
-            .upsert(user.toMap(), onConflict: 'UserID');
+        await _client!.from('User').upsert(user.toMap(), onConflict: 'UserID');
         _currentUser = user;
         return _currentUser;
       }
@@ -444,7 +512,6 @@ class SupabaseService {
   Future<UserModel?> updateProfile({
     required String fullName,
     required String cmuIdNumber,
-    required String role,
     required String contactInfo,
   }) async {
     if (_currentUser == null) return null;
@@ -452,7 +519,7 @@ class SupabaseService {
       userId: _currentUser!.userId,
       cmuIdNumber: cmuIdNumber,
       fullName: fullName,
-      role: role,
+      role: _currentUser!.role,
       contactInfo: contactInfo,
     );
     if (_useMock) {
@@ -490,7 +557,8 @@ class SupabaseService {
       throw StateError('Sign in before uploading a photo.');
     }
     final safeFileName = fileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final path = '$userId/${DateTime.now().millisecondsSinceEpoch}_$safeFileName';
+    final path =
+        '$userId/${DateTime.now().millisecondsSinceEpoch}_$safeFileName';
     await _client!.storage.from('item-images').uploadBinary(
           path,
           bytes,
@@ -531,13 +599,21 @@ class SupabaseService {
                 i.currentStatus == 'Released')) {
           return false;
         }
-        if (reportType != null && reportType.isNotEmpty && reportType != 'All' && i.reportType != reportType) {
+        if (reportType != null &&
+            reportType.isNotEmpty &&
+            reportType != 'All' &&
+            i.reportType != reportType) {
           return false;
         }
-        if (categoryId != null && categoryId.isNotEmpty && i.categoryId != categoryId) {
+        if (categoryId != null &&
+            categoryId.isNotEmpty &&
+            i.categoryId != categoryId) {
           return false;
         }
-        if (locationId != null && locationId.isNotEmpty && i.incidentLocationId != locationId && i.holdingLocationId != locationId) {
+        if (locationId != null &&
+            locationId.isNotEmpty &&
+            i.incidentLocationId != locationId &&
+            i.holdingLocationId != locationId) {
           return false;
         }
         if (searchQuery != null && searchQuery.isNotEmpty) {
@@ -545,15 +621,15 @@ class SupabaseService {
           final matchName = i.itemName.toLowerCase().contains(q);
           final matchDesc = i.description.toLowerCase().contains(q);
           final matchCat = (i.categoryName ?? '').toLowerCase().contains(q);
-          final matchLoc = (i.incidentLocationName ?? '').toLowerCase().contains(q);
+          final matchLoc =
+              (i.incidentLocationName ?? '').toLowerCase().contains(q);
           if (!matchName && !matchDesc && !matchCat && !matchLoc) return false;
         }
         return true;
       }).toList();
     } else {
-      var query = _client!
-          .from('ItemRecord')
-          .select('*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName), HoldingLocation:HoldingLocationID(NodeName)');
+      var query = _client!.from('ItemRecord').select(
+          '*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName), HoldingLocation:HoldingLocationID(NodeName)');
 
       if (!includeAllStatuses) {
         query = query
@@ -602,7 +678,8 @@ class SupabaseService {
     } else {
       final res = await _client!
           .from('ItemRecord')
-          .select('*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName)')
+          .select(
+              '*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName)')
           .eq('ReporterID', userId)
           .order('IncidentDateTime', ascending: false);
       return (res as List).map((e) => ItemRecordModel.fromMap(e)).toList();
@@ -621,21 +698,24 @@ class SupabaseService {
     bool isWalkIn = false,
   }) async {
     final prefix = reportType == 'Found' ? 'CMU-F' : 'CMU-L';
-    final numStr = (_sequence++).toString().padLeft(4, '0');
-    final newItemId = '$prefix-$numStr';
+    final newItemId = _useMock
+        ? '$prefix-${(_sequence++).toString().padLeft(4, '0')}'
+        : _newLiveId(prefix);
     final currentUserId = _currentUser?.userId ?? 'usr-student-001';
 
     final catName = _categories
         .firstWhere(
           (c) => c.categoryId == categoryId,
-          orElse: () => CategoryModel(categoryId: '', categoryName: 'General', tierLevel: 'Primary'),
+          orElse: () => CategoryModel(
+              categoryId: '', categoryName: 'General', tierLevel: 'Primary'),
         )
         .categoryName;
 
     final incLocName = _locations
         .firstWhere(
           (l) => l.locationId == incidentLocationId,
-          orElse: () => LocationModel(locationId: '', nodeName: 'Campus', nodeType: ''),
+          orElse: () =>
+              LocationModel(locationId: '', nodeName: 'Campus', nodeType: ''),
         )
         .nodeName;
 
@@ -643,7 +723,8 @@ class SupabaseService {
         ? _locations
             .firstWhere(
               (l) => l.locationId == holdingLocationId,
-              orElse: () => LocationModel(locationId: '', nodeName: incLocName, nodeType: ''),
+              orElse: () => LocationModel(
+                  locationId: '', nodeName: incLocName, nodeType: ''),
             )
             .nodeName
         : (reportType == 'Found' ? incLocName : null);
@@ -657,7 +738,8 @@ class SupabaseService {
       description: description,
       incidentLocationId: incidentLocationId,
       incidentDateTime: incidentDateTime,
-      holdingLocationId: holdingLocationId ?? (reportType == 'Found' ? incidentLocationId : null),
+      holdingLocationId: holdingLocationId ??
+          (reportType == 'Found' ? incidentLocationId : null),
       imageUrl: imageUrl,
       currentStatus: isWalkIn ? 'Posted' : 'Pending',
       categoryName: catName,
@@ -683,7 +765,8 @@ class SupabaseService {
     }
   }
 
-  Future<List<ItemRecordModel>> findPotentialMatches(ItemRecordModel lostReport) async {
+  Future<List<ItemRecordModel>> findPotentialMatches(
+      ItemRecordModel lostReport) async {
     if (lostReport.reportType != 'Lost') return [];
 
     final foundList = await getFoundItems();
@@ -695,7 +778,8 @@ class SupabaseService {
 
     for (var found in foundList) {
       final categoryMatch = found.categoryId == lostReport.categoryId;
-      final locationMatch = found.incidentLocationId == lostReport.incidentLocationId;
+      final locationMatch =
+          found.incidentLocationId == lostReport.incidentLocationId;
 
       var nameOverlap = false;
       for (var kw in lostKeywords) {
@@ -751,8 +835,9 @@ class SupabaseService {
     required String supportingEvidence,
     String? evidenceImageUrl,
   }) async {
-    final numStr = (_sequence++).toString().padLeft(4, '0');
-    final claimId = 'CLM-2026-$numStr';
+    final claimId = _useMock
+        ? 'CLM-2026-${(_sequence++).toString().padLeft(4, '0')}'
+        : _newLiveId('CLM-${DateTime.now().year}');
     final currentUserId = _currentUser?.userId ?? 'usr-student-001';
 
     final targetItem = _items.firstWhere(
@@ -780,7 +865,8 @@ class SupabaseService {
       evidenceImageUrl: evidenceImageUrl,
       claimStatus: 'UnderVerification',
       itemName: targetItem.itemName,
-      holdingLocationName: targetItem.holdingLocationName ?? 'Main Gate Guard Post',
+      holdingLocationName:
+          targetItem.holdingLocationName ?? 'Main Gate Guard Post',
       lastModified: DateTime.now(),
     );
 
@@ -820,8 +906,7 @@ class SupabaseService {
       await _client!.from('Claim').insert(newClaim.toMap());
       await _client!
           .from('ItemRecord')
-          .update({'CurrentStatus': 'UnderVerification'})
-          .eq('ItemID', itemId);
+          .update({'CurrentStatus': 'UnderVerification'}).eq('ItemID', itemId);
       return newClaim;
     }
   }
@@ -838,6 +923,23 @@ class SupabaseService {
     );
   }
 
+  Future<ClaimModel?> getClaimById(String claimId) async {
+    if (_useMock) {
+      for (final claim in _claims) {
+        if (claim.claimId == claimId) return claim;
+      }
+      return null;
+    }
+
+    final row = await _client!
+        .from('Claim')
+        .select(
+            '*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
+        .eq('ClaimID', claimId)
+        .maybeSingle();
+    return row == null ? null : ClaimModel.fromMap(row);
+  }
+
   Future<ClaimModel?> markClaimPickedUp(String claimId) async {
     if (_useMock) {
       final idx = _claims.indexWhere((c) => c.claimId == claimId);
@@ -851,7 +953,8 @@ class SupabaseService {
         evidenceImageUrl: c.evidenceImageUrl,
         claimStatus: 'Claimed',
         rejectionReason: c.rejectionReason,
-        pickupInstructions: 'Collected at ${c.holdingLocationName ?? 'Security Office'}.',
+        pickupInstructions:
+            'Collected at ${c.holdingLocationName ?? 'Security Office'}.',
         verifiedById: c.verifiedById,
         lastModified: DateTime.now(),
         itemName: c.itemName,
@@ -871,29 +974,38 @@ class SupabaseService {
     } else {
       final claim = await _client!
           .from('Claim')
-          .update({'ClaimStatus': 'Claimed', 'LastModified': DateTime.now().toIso8601String()})
+          .update({
+            'ClaimStatus': 'Claimed',
+            'LastModified': DateTime.now().toIso8601String()
+          })
           .eq('ClaimID', claimId)
+          .eq('ClaimStatus', 'Approved')
           .select('ItemID')
           .maybeSingle();
       if (claim == null) {
-        throw StateError('Claim was not updated. Confirm the claim is approved and you are signed in as Admin.');
+        final current = await getClaimById(claimId);
+        if (current?.claimStatus == 'Claimed' ||
+            current?.claimStatus == 'Released') {
+          return current;
+        }
+        throw StateError(
+            'Release was not recorded. Confirm the claim is approved and you are signed in as Admin.');
       }
       final itemId = claim['ItemID'] as String;
       final updatedItems = await _client!
           .from('ItemRecord')
-          .update({'CurrentStatus': 'Claimed', 'LastModified': DateTime.now().toIso8601String()})
+          .update({
+            'CurrentStatus': 'Claimed',
+            'LastModified': DateTime.now().toIso8601String()
+          })
           .eq('ItemID', itemId)
           .select();
       if (updatedItems.isEmpty) {
-        throw StateError('Claim was marked collected, but the item record could not be updated.');
+        throw StateError(
+            'Claim was marked collected, but the item record could not be updated.');
       }
       await _insertStatusLogLive(itemId, 'Claimed & released to owner');
-      final refreshed = await _client!
-          .from('Claim')
-          .select('*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
-          .eq('ClaimID', claimId)
-          .maybeSingle();
-      return refreshed == null ? null : ClaimModel.fromMap(refreshed);
+      return getClaimById(claimId);
     }
   }
 
@@ -903,14 +1015,16 @@ class SupabaseService {
     } else {
       final res = await _client!
           .from('Claim')
-          .select('*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
+          .select(
+              '*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
           .eq('ClaimantID', userId)
           .order('LastModified', ascending: false);
       return (res as List).map((e) => ClaimModel.fromMap(e)).toList();
     }
   }
 
-  Future<void> _insertStatusLogLive(String itemId, String lifecycleState) async {
+  Future<void> _insertStatusLogLive(
+      String itemId, String lifecycleState) async {
     if (_useMock || _client == null) return;
     await _client!.from('StatusLog').insert({
       'LogID': 'LOG-${DateTime.now().millisecondsSinceEpoch}',
@@ -944,7 +1058,8 @@ class SupabaseService {
             !roleLower.contains('security') &&
             !roleLower.contains('staff')) {
           await logout();
-          throw Exception('Access denied: Campus Security / Admin account required.');
+          throw Exception(
+              'Access denied: Campus Security / Admin account required.');
         }
       }
       return user;
@@ -952,7 +1067,7 @@ class SupabaseService {
   }
 
   Future<List<ItemRecordModel>> getAdminReports({
-    String filter = 'Pending', // Pending, Lost, Found
+    String filter = 'Pending', // Pending, Lost, Found, Rejected
     String? searchQuery,
   }) async {
     final all = _useMock
@@ -960,7 +1075,11 @@ class SupabaseService {
         : await getItems(includeAllStatuses: true);
     return all.where((i) {
       if (filter == 'Pending') {
-        if (i.currentStatus != 'Pending' && i.currentStatus != 'Reported') return false;
+        if (i.currentStatus != 'Pending' && i.currentStatus != 'Reported') {
+          return false;
+        }
+      } else if (filter == 'Rejected') {
+        if (i.currentStatus != 'Rejected') return false;
       } else if (filter == 'Lost') {
         if (i.reportType != 'Lost') return false;
       } else if (filter == 'Found') {
@@ -970,8 +1089,9 @@ class SupabaseService {
         final q = searchQuery.toLowerCase();
         final matchId = i.itemId.toLowerCase().contains(q);
         final matchName = i.itemName.toLowerCase().contains(q);
-        final matchLoc = (i.incidentLocationName ?? '').toLowerCase().contains(q) ||
-            (i.holdingLocationName ?? '').toLowerCase().contains(q);
+        final matchLoc =
+            (i.incidentLocationName ?? '').toLowerCase().contains(q) ||
+                (i.holdingLocationName ?? '').toLowerCase().contains(q);
         if (!matchId && !matchName && !matchLoc) return false;
       }
       return true;
@@ -985,7 +1105,8 @@ class SupabaseService {
     final locName = _locations
         .firstWhere(
           (l) => l.locationId == holdingLocationId,
-          orElse: () => LocationModel(locationId: '', nodeName: 'Security Office', nodeType: ''),
+          orElse: () => LocationModel(
+              locationId: '', nodeName: 'Security Office', nodeType: ''),
         )
         .nodeName;
 
@@ -1021,16 +1142,20 @@ class SupabaseService {
       );
       return updated;
     } else {
-      await _client!
-          .from('ItemRecord')
-          .update({'CurrentStatus': 'Found', 'HoldingLocationID': holdingLocationId})
-          .eq('ItemID', itemId);
-      await _insertStatusLogLive(itemId, 'Verified & Posted to Home Feed ($locName)');
+      await _client!.from('ItemRecord').update({
+        'CurrentStatus': 'Found',
+        'HoldingLocationID': holdingLocationId
+      }).eq('ItemID', itemId);
+      await _insertStatusLogLive(
+          itemId, 'Verified & Posted to Home Feed ($locName)');
       return null;
     }
   }
 
-  Future<void> rejectReport({required String itemId}) async {
+  Future<void> rejectReport({
+    required String itemId,
+    required String rejectionReason,
+  }) async {
     if (_useMock) {
       final idx = _items.indexWhere((i) => i.itemId == itemId);
       if (idx == -1) return;
@@ -1047,6 +1172,7 @@ class SupabaseService {
         holdingLocationId: it.holdingLocationId,
         imageUrl: it.imageUrl,
         currentStatus: 'Rejected',
+        rejectionReason: rejectionReason,
         categoryName: it.categoryName,
         incidentLocationName: it.incidentLocationName,
         holdingLocationName: it.holdingLocationName,
@@ -1061,31 +1187,50 @@ class SupabaseService {
         ),
       );
     } else {
-      await _client!.from('ItemRecord').update({'CurrentStatus': 'Rejected'}).eq('ItemID', itemId);
-      await _insertStatusLogLive(itemId, 'Report Rejected');
+      final rows = await _client!
+          .from('ItemRecord')
+          .update({
+            'CurrentStatus': 'Rejected',
+            'RejectionReason': rejectionReason,
+            'LastModified': DateTime.now().toIso8601String(),
+          })
+          .eq('ItemID', itemId)
+          .select('ItemID');
+      if (rows.isEmpty) {
+        throw Exception(
+            'Report was not updated. Check admin access and try again.');
+      }
+      await _insertStatusLogLive(itemId, 'Report Rejected: $rejectionReason');
     }
   }
 
   Future<List<ClaimModel>> getAllClaims({
-    String statusFilter = 'Under Verif.', // Under Verif., Approved, Claimed, Rejected
+    String statusFilter =
+        'Under Verif.', // Under Verif., Approved, Claimed, Rejected
     String? searchQuery,
   }) async {
     final list = _useMock
         ? List<ClaimModel>.from(_claims)
         : (await _client!
                 .from('Claim')
-                .select('*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
+                .select(
+                    '*, ItemRecord(ItemName, HoldingLocation:HoldingLocationID(NodeName)), User(FullName, CMUIDNumber)')
                 .order('LastModified', ascending: false) as List)
             .map((e) => ClaimModel.fromMap(e))
             .toList();
 
     return list.where((c) {
       if (statusFilter == 'Under Verif.') {
-        if (c.claimStatus != 'UnderVerification' && c.claimStatus != 'Pending') return false;
+        if (c.claimStatus != 'UnderVerification' &&
+            c.claimStatus != 'Pending') {
+          return false;
+        }
       } else if (statusFilter == 'Approved') {
         if (c.claimStatus != 'Approved') return false;
       } else if (statusFilter == 'Claimed') {
-        if (c.claimStatus != 'Claimed' && c.claimStatus != 'Released') return false;
+        if (c.claimStatus != 'Claimed' && c.claimStatus != 'Released') {
+          return false;
+        }
       } else if (statusFilter == 'Rejected') {
         if (c.claimStatus != 'Rejected') return false;
       }
@@ -1217,7 +1362,8 @@ class SupabaseService {
     return updated;
   }
 
-  Future<List<ItemRecordModel>> getInventoryItems({String filter = 'All'}) async {
+  Future<List<ItemRecordModel>> getInventoryItems(
+      {String filter = 'All'}) async {
     final all = _useMock
         ? List<ItemRecordModel>.from(_items)
         : await getItems(includeAllStatuses: true);
@@ -1241,7 +1387,8 @@ class SupabaseService {
     final locName = _locations
         .firstWhere(
           (l) => l.locationId == holdingLocationId,
-          orElse: () => LocationModel(locationId: '', nodeName: 'Security Office', nodeType: ''),
+          orElse: () => LocationModel(
+              locationId: '', nodeName: 'Security Office', nodeType: ''),
         )
         .nodeName;
 
@@ -1285,9 +1432,11 @@ class SupabaseService {
             'LastModified': DateTime.now().toIso8601String(),
           })
           .eq('ItemID', itemId)
-          .select('*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName), HoldingLocation:HoldingLocationID(NodeName)');
+          .select(
+              '*, Category(CategoryName), IncidentLocation:IncidentLocationID(NodeName), HoldingLocation:HoldingLocationID(NodeName)');
       if (rows.isEmpty) {
-        throw StateError('The item was not updated. Check that you are signed in as Admin.');
+        throw StateError(
+            'The item was not updated. Check that you are signed in as Admin.');
       }
       await _insertStatusLogLive(itemId, '$newStatus • $locName');
       return ItemRecordModel.fromMap(rows.first);
